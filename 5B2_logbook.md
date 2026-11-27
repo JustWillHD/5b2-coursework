@@ -81,4 +81,63 @@ For the programmable FIR filter, multiple RTL architectures will be designed and
 - For architecture 0, max number of taps = 2, multiplier simply too large, must be shared for more taps.
 - Next architecture will be one multiplier shared by all taps. (one tap per clock - ARCH 1)
 
+## Experiment 06: ARCH = 1, NTAPS = 2:  job 0863fe8c - PASSED
+- New architecture uses one shared multiplier, `idx` counter + 2:1 operand muxes. One tap multiplied per clock.
+- Predict that the utilisation % will be roughly one multiplier lower than that of Exp 4.
 
+| Metric | Value |
+| --|-- |
+| Utilisation (std_cell) | 68.0% (11209.5 um^2) |
+| Standard Cells | 1229 |
+| Flip Flops | 83 |
+| Timing Repair Buffers (area) and Hold | 143 (1403 um^2), 73 |
+| Clock Tree Buffers (area) | 30 (343 um^2) |
+| Setup Slack (worst, max_ss) | +3.99 ns R-R |
+| Hold Slack (worst, min_ff) | +0.11 ns |
+| Max Cap and Fanout Violations | 0, 1 |
+| Max Slew Violations (max_ss, tt) | 187, 0 |
+| DRC, LVS, Antenna Errors | 0, 0, 0 |
+| Total Power (Internal and Switching) | 0.631 (0.424, 0.207) mW |
+| Routed Wirelength | 19192 um |
+| Clocks Per Sample | N + 1 = 3 |
+
+- We can see an area utilisation decrease from 78.3% to 68.0% from architecture 0. Sharing the multiplier saved about 1705 um^2.
+- The latency increased, from 1 clock per sample to 3. More FFs were used so therefore more hold buffers and a bigger clock tree. 
+- Next test NTAPS = 4.
+
+## Experiment 07: ARCH = 1, NTAPS = 4:  job d1b67e48 - PASSED
+- Predict that the logic fits as there is still just one multiplier
+
+| Metric | Value |
+| --|-- |
+| Utilisation (std_cell) | 85.3% (14074 um^2) |
+| Standard Cells | 1512 |
+| Flip Flops | 118 |
+| Timing Repair Buffers (area) and Hold | 209 (2031 um^2), 120 |
+| Clock Tree Buffers (area) | 27 (320.31 um^2) |
+| Setup Slack (worst, max_ss) | +0.18 ns R-R |
+| Hold Slack (worst, min_ff) | +0.11 ns |
+| Max Cap and Fanout Violations | 0, 1 |
+| Max Slew Violations (max_ss, tt) | 225, 22 |
+| DRC, LVS, Antenna Errors | 0, 0, 0 |
+| Total Power (Internal and Switching) | 0.974 (0.606, 0.368) mW |
+| Routed Wirelength | 35184 um |
+| Clocks Per Sample | N + 1 = 5 |
+
+- Major reduction in utilisation compared to ARCH 0. 154 % down to 85.3 %.
+- Setup slack went from +3.99 to +0.18 ns. This is because the critical path contains a 4 to 1 MUX, multiplier, accumulation (adder) in 20 ns clock.
+- There is a high switching power (0.368 mW) and we have a first slew violation at tt (22).
+- Next, we will test the absolute limit by running NTAPS = 6, expect to fail.
+
+## Experiment 07: ARCH = 1, NTAPS = 6:  job a27cc8a0 - FAILED
+- As predicted, the experiment failed at NTAPS = 6.
+
+| Metric | Value |
+| --|-- |
+| ERROR | [GPL-0301] Detailed placement failed. |
+| Utilisation by step | 81.5 % after global placement, 88.7 % after slew/fanout repair, 95.4% with the clock tree |
+
+- Clock tree used up the rest of the area after placement of logic and repair buffers, prediction correct.
+- We conclude that for ARCH = 1, the best we can achieve is NTAPS = 4.
+- Next architecture, 2, we will get rid of the N:1 MUX and replace with rotating registers past the multiplier (ARCH 2)
+ 

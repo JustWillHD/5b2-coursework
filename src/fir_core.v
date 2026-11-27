@@ -2,8 +2,8 @@
 `default_nettype none
 
 module fir_core #(
-    parameter integer NTAPS = 2,
-    parameter integer ARCH  = 0,           // 0 direct form
+    parameter integer NTAPS = 4,
+    parameter integer ARCH  = 1,           // 0 direct, 1 serial MAC
     parameter integer DW    = 8,           
     parameter integer CW    = 8           
 ) (
@@ -20,8 +20,10 @@ module fir_core #(
 
     localparam integer PW = DW + CW;               
     localparam integer AW = PW + $clog2(NTAPS) + 1; 
+    localparam integer IW = (NTAPS > 1) ? $clog2(NTAPS) : 1;
     localparam integer C_DEF_I = 128 / NTAPS;
     localparam signed [CW-1:0] C_DEFAULT = C_DEF_I[CW-1:0];
+    localparam integer LAST_I = NTAPS - 1;
 
     reg signed [CW-1:0] coef [0:NTAPS-1];
     wire coef_rot;                     
@@ -74,6 +76,44 @@ module fir_core #(
             end
         end
 
+    end else if (ARCH == 1) begin : g_serial
+        reg signed [DW-1:0] x [0:NTAPS-1];
+        reg                 busy;
+        reg        [IW-1:0] idx;
+        reg signed [AW-1:0] acc;
+        wire signed [PW-1:0] prod = coef[idx] * x[idx];   
+        wire signed [AW-1:0] prod_ext = $signed({{(AW-PW){prod[PW-1]}}, prod});
+        localparam [IW-1:0] ILAST = LAST_I[IW-1:0];
+        assign ready  = ~busy;
+        assign accept = in_valid & ~busy;
+        assign coef_rot = 1'b0;
+
+        always @(posedge clk) begin : p_sreg
+            integer k;   
+            if (!rst_n) begin
+                for (k = 0; k < NTAPS; k = k + 1) x[k] <= {DW{1'b0}};
+                busy <= 1'b0; idx <= {IW{1'b0}}; acc <= {AW{1'b0}};
+                y_valid <= 1'b0; y_full <= {AW{1'b0}};
+            end else begin
+                y_valid <= 1'b0;
+                if (accept) begin
+                    x[0] <= din;
+                    for (k = 1; k < NTAPS; k = k + 1) x[k] <= x[k-1];
+                    busy <= 1'b1;
+                    idx  <= {IW{1'b0}};
+                    acc  <= {AW{1'b0}};
+                end else if (busy) begin
+                    if (idx == ILAST) begin
+                        busy    <= 1'b0;
+                        y_full  <= acc + prod_ext;
+                        y_valid <= 1'b1;
+                    end else begin
+                        acc <= acc + prod_ext;
+                        idx <= idx + 1'b1;
+                    end
+                end
+            end
+        end
     end
     endgenerate
 

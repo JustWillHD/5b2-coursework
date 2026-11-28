@@ -2,7 +2,7 @@
 
 module tt_um_justwillhd_fir #(
     parameter integer NTAPS = 4,
-    parameter integer ARCH  = 1
+    parameter integer ARCH  = 2
 ) (
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,

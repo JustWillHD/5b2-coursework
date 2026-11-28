@@ -3,7 +3,7 @@
 
 module fir_core #(
     parameter integer NTAPS = 4,
-    parameter integer ARCH  = 1,           // 0 direct, 1 serial MAC
+    parameter integer ARCH  = 2,           // 0 direct, 1 serial MAC, 2 rotating
     parameter integer DW    = 8,           
     parameter integer CW    = 8           
 ) (
@@ -110,6 +110,51 @@ module fir_core #(
                     end else begin
                         acc <= acc + prod_ext;
                         idx <= idx + 1'b1;
+                    end
+                end
+            end
+        end
+    end else if (ARCH == 2) begin : g_rotate
+        // ------- Serial MAC with ROTATING registers (ARCH 2): the samples and the
+        // ------- coefficients rotate past one fixed multiplier input, no N:1 muxes.
+        localparam [IW-1:0] TLAST = LAST_I[IW-1:0];
+        reg signed [DW-1:0] x [0:NTAPS-1];
+        reg                 busy;
+        reg        [IW-1:0] tap;
+        reg signed [AW-1:0] acc;
+        wire signed [DW-1:0] x_top = x[NTAPS-1];
+        wire signed [CW-1:0] c_top = coef[NTAPS-1];
+        assign coef_rot = busy;
+        assign ready    = ~busy;
+        assign accept   = in_valid & ~busy;
+
+        wire signed [PW-1:0] p_arr    = c_top * x_top;
+        wire signed [AW-1:0] p_ext    = $signed({{(AW-PW){p_arr[PW-1]}}, p_arr});
+        wire signed [AW-1:0] acc_next = acc + p_ext;
+
+        always @(posedge clk) begin : p_rreg
+            integer k;  
+            if (!rst_n) begin
+                for (k = 0; k < NTAPS; k = k + 1) x[k] <= {DW{1'b0}};
+                busy <= 1'b0; tap <= {IW{1'b0}}; acc <= {AW{1'b0}};
+                y_valid <= 1'b0; y_full <= {AW{1'b0}};
+            end else begin
+                y_valid <= 1'b0;
+                if (accept) begin                    // shift a new sample in
+                    x[0] <= din;
+                    for (k = 1; k < NTAPS; k = k + 1) x[k] <= x[k-1];
+                    busy <= 1'b1; tap <= {IW{1'b0}};
+                    acc  <= {AW{1'b0}};
+                end else if (busy) begin             // one tap per clock: accumulate + rotate
+                    x[0] <= x[NTAPS-1];
+                    for (k = 1; k < NTAPS; k = k + 1) x[k] <= x[k-1];
+                    if (tap == TLAST) begin
+                        busy    <= 1'b0;
+                        y_full  <= acc_next;
+                        y_valid <= 1'b1;
+                    end else begin
+                        acc <= acc_next;
+                        tap <= tap + 1'b1;
                     end
                 end
             end

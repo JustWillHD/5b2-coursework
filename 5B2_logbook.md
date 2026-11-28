@@ -129,7 +129,7 @@ For the programmable FIR filter, multiple RTL architectures will be designed and
 - There is a high switching power (0.368 mW) and we have a first slew violation at tt (22).
 - Next, we will test the absolute limit by running NTAPS = 6, expect to fail.
 
-## Experiment 07: ARCH = 1, NTAPS = 6:  job a27cc8a0 - FAILED
+## Experiment 08: ARCH = 1, NTAPS = 6:  job a27cc8a0 - FAILED
 - As predicted, the experiment failed at NTAPS = 6.
 
 | Metric | Value |
@@ -141,3 +141,63 @@ For the programmable FIR filter, multiple RTL architectures will be designed and
 - We conclude that for ARCH = 1, the best we can achieve is NTAPS = 4.
 - Next architecture, 2, we will get rid of the N:1 MUX and replace with rotating registers past the multiplier (ARCH 2)
  
+## Experiment 09: ARCH = 2, NTAPS = 2:  job dfef6e2c - PASSED
+- Instead of using the N:1 multiplexer to choose the sample and coefficients, we use a rotating registers as two rings past one fixed multiplier input. 
+- Prediction is that this will use less area than ARCH 1 slightly.
+
+| Metric | Value |
+| --|-- |
+| Utilisation (std_cell) | 65.8% (10855.4 um^2) |
+| Standard Cells | 1198 |
+| Flip Flops | 83 |
+| Timing Repair Buffers (area) and Hold | 112 (1114.82 um^2), 37 |
+| Clock Tree Buffers (area) | 30 (342.83 um^2) |
+| Setup Slack (worst, max_ss) | +4.18 ns, +5.75 ns R-R |
+| Hold Slack (worst, min_ff) | +0.11 ns |
+| Max Cap and Fanout Violations | 0, 1 |
+| Max Slew Violations (max_ss, tt) | 266, 0 |
+| DRC, LVS, Antenna Errors | 0, 0, 0 |
+| Total Power (Internal and Switching) | 0.712 mW (0.466, 0.247) |
+| Routed Wirelength | 19034 um |
+| Clocks Per Sample | N + 1 = 5 |
+
+- We find a small decrease in area, 65.8% vs 68% for ARCH 1. This is small because the MUX was only 2:1 for NTAPS = 2, so we will see if using larger NTAPS with ARCH 2 will optimise the area to a higher extent.
+- Fewer hold buffers
+- Worst slack is no longer the register to register. IT is now the GAIN input which is not synchronised yet (to be fixed).
+- We are using more power than ARCH 1, 0.7122 vs 0.631 mW as every ring register toggles on each rotation.
+- Trying NTAPS = 4 for next run.
+
+## Experiment 10: ARCH = 2, NTAPS = 4:  job 9f44f84e - PASSED
+- We predict a similar utilisation to ARCH 1 but slightly less.
+
+| Metric | Value |
+| --|-- |
+| Utilisation (std_cell) | 78.1% (12882.4 um^2) |
+| Standard Cells | 1374 |
+| Flip Flops | 118 |
+| Timing Repair Buffers (area) and Hold | 178 (1777 um^2), 86 |
+| Clock Tree Buffers (area) | 27 (320.31 um^2) |
+| Setup Slack (worst, max_ss) | +5.33 ns, +5.52 ns R-R |
+| Hold Slack (worst, min_ff) | +0.11 ns |
+| Max Cap and Fanout Violations | 0, 1 |
+| Max Slew Violations (max_ss, tt) | 361, 0 |
+| DRC, LVS, Antenna Errors | 0, 0, 0 |
+| Total Power (Internal and Switching) | 0.892 mW (0.582, 0.310) |
+| Routed Wirelength | 25903 um |
+| Clocks Per Sample | N + 1 = 5 |
+
+- Compared to ARCH 1, we have 78.1 % vs 85.3 %, since removing the 4:1 MUX saved a good amount of area (amount saved grows by N).
+- Much larger R-R slack so we can say that the MUX caused the ARCH1's timing problems.
+- We do have a lot of slew violations (361) as each ring-enable net drives 32 flip flops.
+- Next we try NTAPS = 6, unsure if it will fail or not.
+
+## Experiment 11: ARCH = 2, NTAPS = 6:  job 05d80d03 - FAILED
+
+| Metric | Value |
+| --|-- |
+| ERROR | [DPL-0036] Detailed placement failed. |
+| Utilisation by step | 76.5 % after global placement, 83.2 % after slew/fanout repair and 89.8% after clock tree synthesis |
+
+- The rings are made out of shift registers. Many short paths need hold buffers so they are added after clock tree synthesis when the tile is already almost full.
+- We conclude that for ARCH = 2, the best we can achieve is NTAPS = 4.
+- Next architecture, 3, we will remove the array multiplier and apply Horner's rule to build each product one bit per clock with an adder (ARCH 3).

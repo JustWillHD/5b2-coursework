@@ -1,9 +1,9 @@
 # Tiny Tapeout project information
 project:
-  title:        "Programmable FIR Filter"     
+  title:        "Programmable FIR Filter (bit-serial)"     
   author:       "WILL"     
   discord:      ""     
-  description:  "4-Tap FIR Filter - Moving Average"      
+  description:  "signed N-tap programmable FIR Filter with loadable coefficients. time-multiplexed serial MAC"      
   language:     "Verilog" 
   clock_hz:     50000000      
 

@@ -1,8 +1,8 @@
 `default_nettype none
 
 module tt_um_justwillhd_fir #(
-    parameter integer NTAPS = 4,
-    parameter integer ARCH  = 2
+    parameter integer NTAPS = 8,
+    parameter integer ARCH  = 3
 ) (
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,

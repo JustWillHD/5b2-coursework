@@ -201,3 +201,114 @@ For the programmable FIR filter, multiple RTL architectures will be designed and
 - The rings are made out of shift registers. Many short paths need hold buffers so they are added after clock tree synthesis when the tile is already almost full.
 - We conclude that for ARCH = 2, the best we can achieve is NTAPS = 4.
 - Next architecture, 3, we will remove the array multiplier and apply Horner's rule to build each product one bit per clock with an adder (ARCH 3).
+
+## Experiment 12: ARCH = 3, NTAPS = 2:  job 439238b4 - PASSED
+
+- In this architecture, we replaced the multiplier with an adder. Product is built one coefficient bit per clock.
+- (Horner: `p = 2p +/- (c[b] ? x : 0)`, MSB subtracted), 8 clocks per tap.
+
+| Metric | Value |
+| --|-- |
+| Utilisation (std_cell) | 51.8% (8540.7 um^2) |
+| Standard Cells | 957 |
+| Flip Flops | 102 |
+| Timing Repair Buffers (area) and Hold | 119 (1186.1 um^2), 67 |
+| Clock Tree Buffers (area) | 27 (320.3 um^2) |
+| Setup Slack (worst, max_ss) | +4.43 ns, +7.94 ns R-R |
+| Hold Slack (worst, min_ff) | +0.11 ns |
+| Max Cap and Fanout Violations | 0, 1 |
+| Max Slew Violations (max_ss, tt) | 86, 0 |
+| DRC, LVS, Antenna Errors | 0, 0, 0 |
+| Total Power (Internal and Switching) | 0.554 mW (0.399, 0.146) |
+| Routed Wirelength | 15072 um |
+| Clocks Per Sample | 8N + 1 = 17 |
+
+- Big decrease in area, 51.8 % vs 65.8 % for ARCH 2. This is because one mutliplier array which we got rid of costs around 14% of the entire core.
+- Lowest switching power and slew so far. Adder doesn't glitch like array multiplier.
+- Trade-off is the 17 clocks per sample and more flip flops.
+- NTAPS = 4 next.
+
+## Experiment 13: ARCH = 3, NTAPS = 4:  job 4121c31e - PASSED
+
+| Metric | Value |
+| --|-- |
+| Utilisation (std_cell) | 63.2% (10426.2 um^2) |
+| Standard Cells | 1131 |
+| Flip Flops | 137 |
+| Timing Repair Buffers (area) and Hold | 171 (1676.6 um^2), 106 |
+| Clock Tree Buffers (area) | 24 (297.8 um^2) |
+| Setup Slack (worst, max_ss) | +4.26 ns, R-R |
+| Hold Slack (worst, min_ff) | +0.11 ns |
+| Max Cap and Fanout Violations | 0, 1 |
+| Max Slew Violations (max_ss, tt) | 104, 0 |
+| DRC, LVS, Antenna Errors | 0, 0, 0 |
+| Total Power (Internal and Switching) | 0.654 mW (0.484, 0.169) |
+| Routed Wirelength | 18603 um |
+| Clocks Per Sample | 8N + 1 = 33 |
+
+- Compared to all other architectures, this area usage is by far the lowest. Switching power is also half of ARCH 1's.
+- Slightly lower reg-reg slack compared to ARCH 2 (+4.26 vs +5.52 ns) since on the last bit of a tap, the Horner will add and then accumulate happens in the same clock.
+- NTAPS = 6 next (failed for all other architectures).
+
+## Experiment 14: ARCH = 3, NTAPS = 6:  job 646b5142 - PASSED
+
+| Metric | Value |
+| --|-- |
+| Utilisation (std_cell) | 81.6% (13459.2 um^2) |
+| Standard Cells | 1342 |
+| Flip Flops | 172 |
+| Timing Repair Buffers (area) and Hold | 241 (2407.3 um^2), 166 |
+| Clock Tree Buffers (area) | 61 (1136.1 um^2) |
+| Setup Slack (worst, max_ss) | +1.79 ns GAIN input path, R-R is +5.62 ns |
+| Hold Slack (worst, min_ff) | +0.11 ns |
+| Max Cap and Fanout Violations | 0, 1 |
+| Max Slew Violations (max_ss, tt) | 272, 0 |
+| DRC, LVS, Antenna Errors | 0, 0, 0 |
+| Total Power (Internal and Switching) | 1.21 mW (0.91, 0.29) |
+| Routed Wirelength | 32907 um |
+| Clocks Per Sample | 8N + 1 = 49 |
+
+- This run again passed because without the multiplier, there is room for the hold buffers and the clock tree. 
+- We just encountered the worst setup path, GAIN pin `uin_in[2]` which round/saturate `dout`. GAIN is also unsynchronised so there is metastability risk. Will fix. 
+- Large no. of clock tree buffer jump from 24 to 61. Power also jumped from 0.65 to 1.21 mW. 
+- Try NTAPS = 8 next but predict it will fail. 
+
+## Experiment 15: ARCH = 3, NTAPS = 8: e390d065 job - PASSED
+
+| Metric | Value |
+| --|-- |
+| Utilisation (std_cell) | 87.6% (14455 um^2) |
+| Standard Cells | 1457 |
+| Flip Flops | 204 |
+| Timing Repair Buffers (area) and Hold | 286 (2852.7 um^2), 197 |
+| Clock Tree Buffers (area) | 29 + 1 inverter (432 um^2) |
+| Setup Slack (worst, max_ss) | +2.54 ns GAIN input path, R-R is +4.56 ns |
+| Hold Slack (worst, min_ff) | +0.11 ns |
+| Max Cap and Fanout Violations | 0, 12 |
+| Max Slew Violations (max_ss, tt) | 341, 0 |
+| DRC, LVS, Antenna Errors | 0, 0, 0 |
+| Total Power (Internal and Switching) | 1.010 mW (0.73, 0.28) |
+| Routed Wirelength | 40804 um |
+| Clocks Per Sample | 8N + 1 = 65 |
+
+- Suprisingly, the design for NTAPS = 8 fitted the tile. Prediction was wrong because NTAPS = 6's clock tree buffer was the outlier (61 buffers vs 30 at N=8).
+- Area grows almost linearly without the clock tree.
+- However we have the hardest placement and route so far. Density warning, 12 fanout and 341 slew violations, timing was met. 
+- This is therefore our final configuration. 10 taps will not fit. 
+- Next test the same run to see if the results are identical for making sure.
+
+## Experiment 16: Rerun of Exp 15: 0527bee8 job - IDENTICAL
+- Same RTL and config. Every metric was found to be identical.
+- Flow is therefore deterministic so the differences in metrics outcome comes from only the design and not the tools.
+- Next is to clean the final design and fix the violations. Try with synchroniser and GAIN pins. 
+
+
+## Results - Comparison of all the Architectures with different number of taps
+| N | ARCH 0 direct | ARCH 1 serial MAC | ARCH 2 rotating | ARCH 3 bit-serial |
+|---|---|---|---|---|
+| 2 | 78.3 % | 68.0 % | 65.8 % | 51.8 % |
+| 4 | fail (154 %, Exp 5) | 85.3 % | 78.1 % | 63.2 % |
+| 6 | - | fail at CTS (Exp 8) | fail after hold repair (Exp 11) | 81.6 % |
+| 8 | - | - | - | **87.6 %** |
+| **Max taps** | **2** | **4** | **4** | **8** |
+

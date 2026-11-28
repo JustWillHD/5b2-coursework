@@ -15,10 +15,11 @@
   "//11": "PROJECT SETTINGS (edit these)",
   "//12": "----------------------------------------------------------------",
   "//13": "DESIGN_NAME - Must match the top-level module name in your Verilog.",
-  "DESIGN_NAME": "tt_um_example",
+  "DESIGN_NAME": "tt_um_justwillhd_fir",
 
   "//14": "VERILOG_FILES - List all source files for your design, relative to",
   "//15": "the project root. Add additional entries for multi-file designs.",
+  "RUN_POST_GRT_DESIGN_REPAIR": true, 
   "VERILOG_FILES": [
     "dir::src/project.v",
     "dir::src/fir_core.v"

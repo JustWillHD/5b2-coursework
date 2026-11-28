@@ -371,3 +371,32 @@ For the programmable FIR filter, multiple RTL architectures will be designed and
 - Slew and cap got worse. Log shows "Repair Design (Post-Global Routing)" was skipped
 - So in the next run we try to not skip this step by changing the parameter: `RUN_POST_GRT_DESIGN_REPAIR`.
 
+## Experiment 18: Repair after Global Routing: 2846179c job - Partially worked
+- In the config file, force the repair of slew and cap violations after routing to be `True`: `RUN_POST_GRT_DESIGN_REPAIR= True`.
+- Hopefully will fix the single cap violation and reuce the slew violations.
+
+| Metric | Exp 17 | Exp 18 | Change
+| --|--|--|-- |
+| Utilisation (std_cell) | 89.3% (14733 um^2) | 89.1% (14690 un^2) | -43 um^2 |
+| Standard Cells | 1492 | 1490 | -2 |
+| Flip Flops | 208 | 208 | 0 |  
+| Timing Repair Buffers (area) and Hold | 300 (2887.9), 210 | 302 (2965.3 um^2), 210 | +77.4 um^2 |
+| Clock Tree Buffers (area) | 33 + 2 inverters (505 um^2) | 33 + 2 inverters (505 um^2) | same | 
+| Setup Slack (worst, max_ss) | +4.35 ns, R-R | +5.63, R-R | +1.28 ns | 
+| Hold Slack (worst, min_ff) | +0.11 ns | +0.11 ns | same |
+| Max Cap and Fanout Violations | 1, 13 | 0, 13 | cap fixed |
+| Max Slew Violations (max_ss, tt) | 484, 11 | 391, 11 | -19 % | 
+| DRC, LVS, Antenna Errors | 0, 0, 0 | 0, 0, 0 | same | 
+| Total Power (Internal and Switching) | 1.075 (0.763, 0.312) | 1.073 mW (0.762, 0.310) | same pretty much |
+| Routed Wirelength | 48689 um | 48196 um | -1 % |
+| Clocks Per Sample | 8N + 1 = 65 | 8N + 1 = 65 | same |
+
+In Exp 17 the GAIN synchroniser made placement spread out, so wires got about 19 % longer. The routed wires ended up with more capacitance than the after-placement estimate assumed: that's the extra slew and the 1 cap violation. Re-running the repair with the routed wire lengths fixed the cap violation and gained 1.28 ns of setup slack.
+
+- Adding this line into the config.json indeed fixed the cap violation. 
+- Setup time increased by +1.28 ns and slew violations decreased but still quite high at 391.
+- From the run.log file, I found that the slow nets are the reset and ring-enable fanout trees. These were built from the weak buffers, (`buf_1`, `clkdlybuf4s25_1`).
+- The 13 violations for fanout are all due to clock-tree leaf buffers so these can be disregarded. 
+- For the next run, use a margin that covers ss: 0.75 / 1.59 = 0.47 ns, i.e. ~40 %.
+
+By being stricter at the corner, the repair tool can hopefully apply more vigorous contraints to reduce the violations. 

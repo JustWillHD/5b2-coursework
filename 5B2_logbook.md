@@ -14,7 +14,9 @@
 |---|---|---|---|---|---|
 | 1 | v1 fixed 4-tap | 23.8 % | +7.83 / +0.11 ns | 0 / 0 | done |
 
-# Part A: First Design of the 4-TAP FIR Filter: Job 2fb68602
+# Part A: First Design of the 4-TAP FIR Filter: 
+
+## Experiment 01: ARCH = 0, NTAPS = 2:  Job 2fb68602 - PASSED
 - First ever run with the RTL describing simple 4-Tap FIR filter with fixed inputs and taps. 
 - Design consists of 3-register delay, coefficients are fixed, divide by 4 with a bit slice. 
 
@@ -36,11 +38,40 @@
 
 Utilisation at 23.8% means that most of the tile is empty. At the slow corner, the setup time is limited and hold at the fast corner. Next would be to test programmable coefficients, testbench for verification and scale up the number of taps.
 
-## First Run using Programmable FIR Filter: job 09b6b3eb - FAILED
+## Experiment 02: Testbench and version 2 of the RTL
+- Second version of the RTL include signed 8-bit samples, coefficients which are loaded over the pins, handshake, 2 FF synchronisers on the strobes, then round, 2-bit gain and saturate.
+- `ARCH` will allow us to pick one of the four architectures using a `generate` block. `NTAPS` allows us to select the tap count.
+- ARCH 0: Direct form, N multiplier
+- ARCH 1: Serial MAC, 1 multiplier + N:1 muxes
+- ARCH 2: Rotating Registers, 1 multiplier, no muxes
+- ARCH 3: Rotating Registers + Bit-serial multipler, 1 adder
+- Testbench `test/tb_fir.v` (Icarus): The pinds are driven and checks every output against a model of the filter.
+- Tests: Reset step, impulse, random at all 4 gains, saturation.
+- Run in `test/`: `iverilog -g2012 -o sim -P tb_fir.ARCH=X -P tb_fir.NTAPS=X tb_fir.v ../src/project.v ../src/fir_core.v` then `vvp sim`
+
+| ARCH | N = 2 | N = 4 | N = 6 | N = 8 |
+|---|---|---|---|---|
+| 0 direct | PASS (97) | PASS (109) | PASS (121) | PASS (133) |
+| 1 serial MAC | PASS (97) | PASS (109) | PASS (121) | PASS (133) |
+| 2 rotating | PASS (97) | PASS (109) | PASS (121) | PASS (133) |
+| 3 bit-serial | PASS (97) | PASS (109) | PASS (121) | PASS (133) |
+
+- Then I deliberately broke a copy of the `fir_core.v` and tested the tesbench.
+
+Bug : MSC Partial Product added instead of subtracted 
+- Result showed FAIL, 78/133
+
+Bug : Rounding removed
+- Result showed FAIL, 24/133
+
+Bug : Saturation removed 
+- Result showed 40/133 when only the +127 clamp is removed. When both clamps are removed, results showed 70/133
+
+All 78 errors comes from the impulses and random tests. 
+
+## Experiment 03: First Run using Programmable FIR Filter: job 09b6b3eb - FAILED
 - Multiple Yosys check errors, conflicting drivers on `fir_core.k[31:0]`. `integer k` was used as the loop index in multiple `always` blocks.
 - Fixed by using local `integer k` for each named `always` block.
-
----
 
 # Part B: Architecture 
 

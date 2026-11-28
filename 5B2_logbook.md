@@ -37,7 +37,7 @@
 
 # Part A: First Design of the 4-TAP FIR Filter: 
 
-## Experiment 01: ARCH = 0, NTAPS = 2:  Job 2fb68602 - PASSED
+## Experiment 01:  Job 2fb68602 - PASSED
 - First ever run with the RTL describing simple 4-Tap FIR filter with fixed inputs and taps. 
 - Design consists of 3-register delay, coefficients are fixed, divide by 4 with a bit slice. 
 
@@ -186,7 +186,7 @@ For the programmable FIR filter, multiple RTL architectures will be designed and
 
 | Metric | Value |
 | --|-- |
-| ERROR | [GPL-0301] Detailed placement failed. |
+| ERROR | [DPL-0036] Detailed placement failed. |
 | Utilisation by step | 81.5 % after global placement, 88.7 % after slew/fanout repair, 95.4% with the clock tree |
 
 - Clock tree used up the rest of the area after placement of logic and repair buffers, prediction correct.
@@ -211,7 +211,7 @@ For the programmable FIR filter, multiple RTL architectures will be designed and
 | DRC, LVS, Antenna Errors | 0, 0, 0 |
 | Total Power (Internal and Switching) | 0.712 mW (0.466, 0.247) |
 | Routed Wirelength | 19034 um |
-| Clocks Per Sample | N + 1 = 5 |
+| Clocks Per Sample | N + 1 = 3 |
 
 - We find a small decrease in area, 65.8% vs 68% for ARCH 1. This is small because the MUX was only 2:1 for NTAPS = 2, so we will see if using larger NTAPS with ARCH 2 will optimise the area to a higher extent.
 - Fewer hold buffers
@@ -271,7 +271,7 @@ For the programmable FIR filter, multiple RTL architectures will be designed and
 | Max Cap and Fanout Violations | 0, 1 |
 | Max Slew Violations (max_ss, tt) | 86, 0 |
 | DRC, LVS, Antenna Errors | 0, 0, 0 |
-| Total Power (Internal and Switching) | 0.554 mW (0.399, 0.146) |
+| Total Power (Internal and Switching) | 0.545 mW (0.399, 0.146) |
 | Routed Wirelength | 15072 um |
 | Clocks Per Sample | 8N + 1 = 17 |
 
@@ -401,7 +401,7 @@ For the programmable FIR filter, multiple RTL architectures will be designed and
 | Utilisation (std_cell) | 89.3% (14733 um^2) | 89.1% (14690 um^2) | -43 um^2 |
 | Standard Cells | 1492 | 1490 | -2 |
 | Flip Flops | 208 | 208 | 0 |  
-| Timing Repair Buffers (area) and Hold | 300 (2887.9), 210 | 302 (2965.3 um^2), 210 | +77.4 um^2 |
+| Timing Repair Buffers (area) and Hold | 300 (2887.9), 210 | 302 (2965.3 um^2), 210 | +2 cells, +77.4 um^2 |
 | Clock Tree Buffers (area) | 33 + 2 inverters (505 um^2) | 33 + 2 inverters (505 um^2) | same | 
 | Setup Slack (worst, max_ss) | +4.35 ns, R-R | +5.63, R-R | +1.28 ns | 
 | Hold Slack (worst, min_ff) | +0.11 ns | +0.11 ns | same |
@@ -441,7 +441,7 @@ By being stricter at the corner, the repair tool can hopefully apply more vigoro
 | Routed Wirelength | 48196 um | 48075 um | negligible |
 | Clocks Per Sample | 8N + 1 = 65 | 8N + 1 = 65 | same |
 
-- The results are significant in reducing our slew violations, dropping by 45 % and the typical corner is clean. Area also went down and these were due to the repair swapping the slow `clkdlybuf4s25_1` fanout buffers (68 -> 16) for smaller `buf_1` / `buf_2`.
+- The results are significant in reducing our slew violations, dropping by 43 % and the typical corner is clean. Area also went down and these were due to the repair swapping the slow `clkdlybuf4s25_1` fanout buffers (68 -> 16) for smaller `buf_1` / `buf_2`.
 - The remaining 221 slew violations are found to be only at ss (around 22 nets). The worst is at 1.12 ns compared to the 1.5 ns threshold the cells are characterised to.  This is acceptable.
 - For the next design, try the same 40% margin but applied on the repair after placement too.
 
@@ -472,5 +472,23 @@ By being stricter at the corner, the repair tool can hopefully apply more vigoro
 ## Final Design - Experiment 19, Architecture 3, NTAPS = 8 with post routing slew margin and repair after global routing   
 - Experiment 20 was reverted back to 19 due to the worst slack violation increasing in value and utilisation increasing.
 - Done by reverting `config.json` back to the Exp 19 settings (job fd21a569)
-- Results from `metrics.log` was compared again and all 323 metrics came out identical - netlist unchanged. 
-- The reproduction runs were done in the previous commit, `jobs 81217ec5 and 1c1ae58`.
+- Results from `metrics.json` was compared again and all 323 metrics came out identical - netlist unchanged. 
+- The reproduction runs were done in the previous commit, `jobs 81217ec5 and 1c1ae580`.
+
+---
+
+## Notes
+- The entries in this logbook are grouped by architecture and the run number of taps used in logical order as a bottom up approach was used 
+- Some combinations were never run in Vulkos (e.g. ARCH 0 at N = 6 and 8, since N = 4 already failed); they were only checked with the testbench (Exp 02 table).
+- Each run and result was reran again and committed in logical order on Git so the commit dates are later than the run dates. The RTK was split for each architecture over the commits to improve readability. 
+- The runs with all the architectures used the combined `fir_core.v`.
+
+## Conclusions
+1. We found that the main cost for area utilisation comes from the multiplier, which was around 14 % of the core each. As soon as this was replaced, we managed to fit more taps.
+2. Max taps for each architecture: ARCH 0: 2, ARCH 1: 4, ARCH 2: 4, ARCH 3: 8.
+3. The runs which failed are mainly due to place-and-route additions such various buffers, not on the logic which was verified using the tesbench. The flow is deterministic because running the same logic again untouched will give exact identical results for the metrics.
+4. The final design has a trade-off with speed for area. (65 clocks per sample at N = 8). However FIR filter is widely used in audio applications so with our clock speed at 50 MHz, this is enough.
+5. Final Design consists of Architecture 3, NTAPS = 8, 87.8 % utilisation, setup +5.66 ns , hold +0.12 ns, no DRC/LVS/Antenna violations and 1.07 mW used. Slew violation still present however only at ss corners and the fanout violations are from clock trees so all acceptable in our design.
+
+
+

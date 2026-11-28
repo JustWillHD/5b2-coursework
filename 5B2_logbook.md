@@ -343,3 +343,31 @@ For the programmable FIR filter, multiple RTL architectures will be designed and
 | 8 | - | - | - | **87.6 %** |
 | **Max taps** | **2** | **4** | **4** | **8** |
 
+
+---
+
+# Part C: Final design optimisation and clean-up (ARCH 3, N = 8)
+
+## Experiment 17: GAIN synchroniser: 8df47780 job - PASSED
+
+| Metric | Exp 15 | Exp 17 | Change
+| --|--|--|-- |
+| Utilisation (std_cell) | 87.6% (14455 um^2) | 89.3% (14733 um^2) | +278 um^2 |
+| Standard Cells | 1457 | 1492 | +35 |
+| Flip Flops | 204 | 208 | +4 (Synchroniser) |  
+| Timing Repair Buffers (area) and Hold | 286 (2852.7 um^2), 197 | 300 (2887.9), 210 | +14 buffers, +13 hold buffers |
+| Clock Tree Buffers (area) | 29 + 1 inverter (432 um^2) | 33 + 2 inverters (505 um^2) | +4 buffers, +1 inverter (+73 um^2) |
+| Setup Slack (worst, max_ss) | +2.54 ns GAIN input path, R-R is +4.56 ns | +4.35 ns, R-R |+1.81 ns, worst path now inside the design |
+| Hold Slack (worst, min_ff) | +0.11 ns | +0.11 ns | same |
+| Max Cap and Fanout Violations | 0, 12 | 1, 13 | worse (+1 cap and +1 fanout) |
+| Max Slew Violations (max_ss, tt) | 341, 0 | 484, 11 | worse |
+| DRC, LVS, Antenna Errors | 0, 0, 0 | 0, 0, 0 | same | 
+| Total Power (Internal and Switching) | 1.010 mW (0.73, 0.28) | 1.075 (0.763, 0.312) | +6% |
+| Routed Wirelength | 40804 um | 48689 um | +19% |
+| Clocks Per Sample | 8N + 1 = 65 | 8N + 1 = 65 | same |
+
+- The timing fix worked. The worst path is now inside the design between registers instead of the input path. The gain is safe from metastability. 
+- Area increased by about +278 um^2 due to more hold buffers, a bigger clock tree and longer wires.
+- Slew and cap got worse. Log shows "Repair Design (Post-Global Routing)" was skipped
+- So in the next run we try to not skip this step by changing the parameter: `RUN_POST_GRT_DESIGN_REPAIR`.
+

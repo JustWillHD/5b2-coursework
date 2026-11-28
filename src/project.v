@@ -15,14 +15,19 @@ module tt_um_justwillhd_fir #(
 );
 
     reg [2:0] wr_sync, vld_sync;
+    reg [1:0] gain_s1, gain_s2;
 
     always @(posedge clk) begin
         if (!rst_n) begin
+            gain_s1  <= 2'b00;
+            gain_s2  <= 2'b00;
             wr_sync  <= 3'b000;
             vld_sync <= 3'b000;
         end else begin
             wr_sync  <= {wr_sync[1:0],  uio_in[0]};
             vld_sync <= {vld_sync[1:0], uio_in[1]};
+            gain_s1  <= uio_in[3:2];
+            gain_s2  <= gain_s1;
         end
     end
     wire coef_wr  = wr_sync[1]  & ~wr_sync[2];
@@ -36,7 +41,7 @@ module tt_um_justwillhd_fir #(
         .rst_n    (rst_n),
         .coef_wr  (coef_wr),
         .in_valid (in_valid),
-        .gain_sel (uio_in[3:2]),
+        .gain_sel (gain_s2),
         .din      (ui_in),
         .dout     (dout),
         .out_valid(out_valid),

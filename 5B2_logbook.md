@@ -468,3 +468,9 @@ By being stricter at the corner, the repair tool can hopefully apply more vigoro
 - These results show that there was a -13% drop in slew violations however the worst slew got worse from 1.12 to 1.17 ns. Thhe overall area also increased. This was due tot he placement repair adding more of the slow delay buffers (28 from 16).
 - Therefore, there is a trade-off however the decision is to revert to the original configuration. 
 - We conclude experiment 19 is our final design.
+
+## Final Design - Experiment 19, Architecture 3, NTAPS = 8 with post routing slew margin and repair after global routing   
+- Experiment 20 was reverted back to 19 due to the worst slack violation increasing in value and utilisation increasing.
+- Done by reverting `config.json` back to the Exp 19 settings (job fd21a569)
+- Results from `metrics.log` was compared again and all 323 metrics came out identical - netlist unchanged. 
+- The reproduction runs were done in the previous commit, `jobs 81217ec5 and 1c1ae58`.

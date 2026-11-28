@@ -21,7 +21,6 @@
   "//15": "the project root. Add additional entries for multi-file designs.",
   "RUN_POST_GRT_DESIGN_REPAIR": true, 
   "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 40,
-  "DESIGN_REPAIR_MAX_SLEW_PCT": 40,
   "VERILOG_FILES": [
     "dir::src/project.v",
     "dir::src/fir_core.v"

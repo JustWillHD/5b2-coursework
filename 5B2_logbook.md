@@ -1,18 +1,39 @@
 # 5B2 Logbook - Programmable FIR Filter for Tiny Tapeout (SKY130)
 
-## Setup 
-- Tile Size: 161.00 x 111.52 um, 16493.3 um^2 Core Area.
+## Setup
+- Tile size: 161.00 x 111.52 um, 16,493.3 um^2 core area.
 - Clock 20 ns (50 MHz) default.
-- Running on Vulkos (Librelane, sky130A).
-- For each individual run, the4 results will be recorded in a table and compared to the previous results. 
-- config.json currently uses Vulkos default settings.
-- Github will be used for version controlling.
+- Running on Vulkos (LibreLane, sky130A).
+- For each individual run, the results will be recorded in a table and compared to the previous results.
+- Setup slack is taken at the slow corner (max_ss), hold slack at the fast corner (min_ff). "–" = not recorded.
+- config.json: Vulkos default settings, except the ones changed from Exp 18 on (one per experiment, given in each entry).
+- Power is the tool's estimate with its default switching activity, so it is only for comparing runs.
+- GitHub will be used for version control.
 
 ## Overview
 
 | Exp | Design | Utilisation | Setup / hold WS | DRC / LVS | Status |
 |---|---|---|---|---|---|
 | 1 | v1 fixed 4-tap | 23.8 % | +7.83 / +0.11 ns | 0 / 0 | done |
+| 3 | v2, first attempt | n/a | n/a | n/a | failed at Yosys checks (loop variable); fixed |
+| 4 | ARCH 0 (direct), N = 2 | 78.3 % | +4.35 / +0.12 ns | 0 / 0 | passed |
+| 5 | ARCH 0, N = 4 | 154 % | n/a | n/a | failed: does not fit (GPL-0301) |
+| 6 | ARCH 1 (serial MAC), N = 2 | 68.0 % | +3.99 / +0.11 ns | 0 / 0 | passed |
+| 7 | ARCH 1, N = 4 | 85.3 % | +0.18 / +0.11 ns | 0 / 0 | passed, almost no setup margin |
+| 8 | ARCH 1, N = 6 | (95.4 % at CTS) | n/a | n/a | failed: detailed placement during CTS |
+| 9 | ARCH 2 (rotating), N = 2 | 65.8 % | +4.18 / +0.11 ns | 0 / 0 | passed |
+| 10 | ARCH 2, N = 4 | 78.1 % | +5.33 / +0.11 ns | 0 / 0 | passed |
+| 11 | ARCH 2, N = 6 | (89.8 % before hold repair) | n/a | n/a | failed: detailed placement after hold repair |
+| 12 | ARCH 3 (bit-serial), N = 2 | 51.8 % | +4.43 / +0.11 ns | 0 / 0 | passed |
+| 13 | ARCH 3, N = 4 | 63.2 % | +4.26 / +0.11 ns | 0 / 0 | passed |
+| 14 | ARCH 3, N = 6 | 81.6 % | +1.79 / +0.11 ns | 0 / 0 | passed |
+| 15 | ARCH 3, N = 8 | **87.6 %** | +2.54 / +0.11 ns | 0 / 0 | passed (prediction was wrong) |
+| 16 | ARCH 3, N = 8, rerun of Exp 15 | 87.6 % | +2.54 / +0.11 ns | 0 / 0 | identical: flow is deterministic |
+| 17 | Exp 15 + GAIN pins synchronised | 89.3 % | +4.35 / +0.11 ns | 0 / 0 | worst path now reg-to-reg; slew up (484) |
+| 18 | Exp 17 + post-global-routing repair (config) | 89.1 % | +5.63 / +0.11 ns | 0 / 0 | cap fixed, slew 484 -> 391, setup +1.28 ns |
+| 19 | Exp 18 + post-routing slew margin 40 % (config) | 87.8 % | +5.66 / +0.12 ns | 0 / 0 | slew 391 -> 221 (tt clean), -206 um^2. **FINAL DESIGN** |
+
+---
 
 # Part A: First Design of the 4-TAP FIR Filter: 
 
@@ -377,7 +398,7 @@ For the programmable FIR filter, multiple RTL architectures will be designed and
 
 | Metric | Exp 17 | Exp 18 | Change
 | --|--|--|-- |
-| Utilisation (std_cell) | 89.3% (14733 um^2) | 89.1% (14690 un^2) | -43 um^2 |
+| Utilisation (std_cell) | 89.3% (14733 um^2) | 89.1% (14690 um^2) | -43 um^2 |
 | Standard Cells | 1492 | 1490 | -2 |
 | Flip Flops | 208 | 208 | 0 |  
 | Timing Repair Buffers (area) and Hold | 300 (2887.9), 210 | 302 (2965.3 um^2), 210 | +77.4 um^2 |
@@ -400,3 +421,50 @@ In Exp 17 the GAIN synchroniser made placement spread out, so wires got about 19
 - For the next run, use a margin that covers ss: 0.75 / 1.59 = 0.47 ns, i.e. ~40 %.
 
 By being stricter at the corner, the repair tool can hopefully apply more vigorous contraints to reduce the violations. 
+
+## Experiment 19: 40% Post routing slew margin: job fd21a569 - PASSED (Best Result so far)
+- Added to the config.json file with the line: `GRT_DESIGN_REPAIR_MAX_SLEW_PCT: 40`. Log confirms that this brings the slew margin assessed by the tools to 40 % (`-slew_margin 40.0`). 
+
+| Metric | Exp 18 | Exp 19 | Change
+| --|--|--|-- |
+| Utilisation (std_cell) | 89.1% (14690 um^2) | 87.8 % (14484 um^2) | -206 um^2 |
+| Standard Cells | 1490 | 1507 | +17 cells |
+| Flip Flops | 208 | 208 | same |  
+| Timing Repair Buffers (area) and Hold | 302 (2965.3 um^2), 210 | 319 (2758.9 um^2) / 210 | +17 cells, -206 um^2 (fanout buffers replaced) |
+| Clock Tree Buffers (area) | 33 + 2 inverters (505 um^2) | 33 + 2 inverters (505 um^2) | same | 
+| Setup Slack (worst, max_ss) | +5.63, R-R | +5.66 ns, R-R | same |
+| Hold Slack (worst, min_ff) | +0.11 ns | +0.12 ns | same |
+| Max Cap and Fanout Violations | 0, 13 | 0, 13 | same |
+| Max Slew Violations (max_ss, tt) | 391, 11 | 221, 0 | -43 %, tt corner clean |
+| DRC, LVS, Antenna Errors | 0, 0, 0 | 0, 0, 0 | same | 
+| Total Power (Internal and Switching) | 1.073 mW (0.762, 0.310) | 1.070 mW (0.759, 0.310) | same |
+| Routed Wirelength | 48196 um | 48075 um | negligible |
+| Clocks Per Sample | 8N + 1 = 65 | 8N + 1 = 65 | same |
+
+- The results are significant in reducing our slew violations, dropping by 45 % and the typical corner is clean. Area also went down and these were due to the repair swapping the slow `clkdlybuf4s25_1` fanout buffers (68 -> 16) for smaller `buf_1` / `buf_2`.
+- The remaining 221 slew violations are found to be only at ss (around 22 nets). The worst is at 1.12 ns compared to the 1.5 ns threshold the cells are characterised to.  This is acceptable.
+- For the next design, try the same 40% margin but applied on the repair after placement too.
+
+## Experiment 20: 40% Post placement slew margin: job cfd05f89 - REVERTED
+- Added to the config.json file with the line: `DESIGN_REPAIR_MAX_SLEW_PCT: 40` on top of Exp 19.
+- Want to further drop the slew violations.
+
+| Metric | Exp 19 | Exp 20 | Change
+| --|--|--|-- |
+| Utilisation (std_cell) | 87.8 % (14484 um^2) | 88.6 % (14609 um^2) | +125 um^2 |
+| Standard Cells | 1507 | 1514 | +7 |
+| Flip Flops | 208 | 208 | same |  
+| Timing Repair Buffers (area) and Hold | 319 (2758.9 um^2), 210 | 327 (2880.3 um^2), 210 | +8 cells, +121.3 um^2 |
+| Clock Tree Buffers (area) | 33 + 2 inverters (505 um^2) | 33 + 2 inverters (505 um^2) | same | 
+| Setup Slack (worst, max_ss) | +5.66, R-R | +5.66 ns, R-R | same |
+| Hold Slack (worst, min_ff) | +0.12 ns | +0.11 ns | same |
+| Max Cap and Fanout Violations | 0, 13 | 0, 13 | same |
+| Max Slew Violations (max_ss, tt) | 221, 0 | 192, 0 | -13 % |
+| DRC, LVS, Antenna Errors | 0, 0, 0 | 0, 0, 0 | same | 
+| Total Power (Internal and Switching) | 1.070 mW (0.759, 0.310) | 1.076 mW (0.761, 0.315) | +0.6 % |
+| Routed Wirelength | 48075 um | 49031 um | +2 % |
+| Clocks Per Sample | 8N + 1 = 65 | 8N + 1 = 65 | same |
+
+- These results show that there was a -13% drop in slew violations however the worst slew got worse from 1.12 to 1.17 ns. Thhe overall area also increased. This was due tot he placement repair adding more of the slow delay buffers (28 from 16).
+- Therefore, there is a trade-off however the decision is to revert to the original configuration. 
+- We conclude experiment 19 is our final design.

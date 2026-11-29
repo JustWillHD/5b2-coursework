@@ -475,6 +475,34 @@ By being stricter at the corner, the repair tool can hopefully apply more vigoro
 - Results from `metrics.json` was compared again and all 323 metrics came out identical - netlist unchanged. 
 - The reproduction runs were done in the previous commit, `jobs 81217ec5 and 1c1ae580`.
 
+## Experiment 21: Routing restricted to met4: job 333972e0 - PASSED
+- When reviewing the final Tiny Tapeout specification, I found that met5 must not be used in a design due to being used by Tiny Tapeout's power frid.
+- The thick horizontal lines in the final GDS of Exp 19 show wires part of met5 in the lower part of the tile which must be removed. 
+- In `resolved.json`, `RT_MAX_LAYER` was `met5` by defauklt. `FP_PDN_MULTILAYER: 0` keeps the power grid on met4 however signal routing can still take place on met5.
+- In this run, I added to config.json, `RT_MAX_LAYER: "met4"`.
+
+| Metric | Exp 19 | Exp 21 | Change
+| --|--|--|-- |
+| Utilisation (std_cell) | 87.8 % (14484 um^2) | 88.3 % (14567 um^2) | +83 um^2 |
+| Standard Cells | 1507 | 1515 | +8 |
+| Flip Flops | 208 | 208 | same |  
+| Timing Repair Buffers (area) and Hold | 319 (2758.9 um^2), 210 | 321 (2776.4 um^2), 213 | +2 cells, +3 hold |
+| Clock Tree Buffers (area) | 33 + 2 inverters (505 um^2) | 32 + 3 inverters (556 um^2) | +51 um^2 | 
+| Setup Slack (worst, max_ss) | +5.66, R-R | +5.69 ns, R-R | same |
+| Hold Slack (worst, min_ff) | +0.12 ns | +0.12 ns | same |
+| Max Cap and Fanout Violations | 0, 13 | 0, 12 | same |
+| Max Slew Violations (max_ss, tt) | 221, 0 | 247, 8 | tt slew no longer clean |
+| DRC, LVS, Antenna Errors | 0, 0, 0 | 0, 0, 0 | same | 
+| Total Power (Internal and Switching) | 1.070 mW (0.759, 0.310) | 1.103 mW (0.788, 0.315) | +3 % |
+| Routed Wirelength | 48075 um | 50608 um | +5 % |
+| met5 used | yes | no | fixed |
+| Clocks Per Sample | 8N + 1 = 65 | 8N + 1 = 65 | same |
+
+- After adding to the `config.json` file, we find that met5 is no longer used in the design, DRC/LVS/Antenna remain all clean.
+- The wires are 5 % longer, and time still passes but tt corner no longer clean.
+- Longer wires caused 8 new slew violations at the tt corner (max_tt), must be resolved.
+- In the next run, try to resolve this by increase the post-routing slew margin from 40% to 50% allowing the repair tool to be more strict. 
+
 ---
 
 ## Notes

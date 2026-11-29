@@ -10,7 +10,7 @@ This repo contains the full design for a programmable FIR filter that fits and a
 | `test/tb_fir.v` | Testbench ran using Icarus Verilog |
 | `src` | RTL (`project.v` top level, `fir_core.v` filter core with ARCH 0-3) and `config.json` |
 | `info.yaml` | Tiny Tapeous project file |
-| `Experiment 1-20 folders` | Results (metrics) for the runs for various architectures and optimisations |
+| `Experiment 1-22 folders` | Results (metrics) for the runs for various architectures and optimisations |
 
 To run the testbench:
 Run in `test/`: 

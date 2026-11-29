@@ -469,7 +469,7 @@ By being stricter at the corner, the repair tool can hopefully apply more vigoro
 - Therefore, there is a trade-off however the decision is to revert to the original configuration. 
 - We conclude experiment 19 is our final design.
 
-## Final Design - Experiment 19, Architecture 3, NTAPS = 8 with post routing slew margin and repair after global routing   
+## Experiment 19, Architecture 3, NTAPS = 8 with post routing slew margin and repair after global routing   
 - Experiment 20 was reverted back to 19 due to the worst slack violation increasing in value and utilisation increasing.
 - Done by reverting `config.json` back to the Exp 19 settings (job fd21a569)
 - Results from `metrics.json` was compared again and all 323 metrics came out identical - netlist unchanged. 
@@ -503,7 +503,31 @@ By being stricter at the corner, the repair tool can hopefully apply more vigoro
 - Longer wires caused 8 new slew violations at the tt corner (max_tt), must be resolved.
 - In the next run, try to resolve this by increase the post-routing slew margin from 40% to 50% allowing the repair tool to be more strict. 
 
----
+## Experiment 21: met4 routing + 50 % post routing slew margin: job 36fbfdbe - PASSED (FINAL DESIGN)
+- Changed `GRT_DESIGN_REPAIR_MAX_SLEW_PCT: 50` in config.json to make the tool implement a more stricter margin on the slew. 
+
+| Metric | Exp 21 | Exp 22 | Change
+| --|--|--|-- |
+| Utilisation (std_cell) | 88.3 % (14567 um^2) | 88.0 % (14514 um^2) | -53 um^2 |
+| Standard Cells | 1515 | 1512 | -3 |
+| Flip Flops | 208 | 208 | same |  
+| Timing Repair Buffers (area) and Hold | 321 (2776.4 um^2), 213 | 310 (2692.6 um^2), 213 | -11 cells, -84 um^2 |
+| Clock Tree Buffers (area) | 33 + 2 inverters (505 um^2) | 32 + 3 inverters (556 um^2) | +51 um^2 | 
+| Setup Slack (worst, max_ss) | +5.69, R-R | +5.63 ns, R-R | -0.06 ns |
+| Hold Slack (worst, min_ff) | +0.12 ns | +0.11 ns | same |
+| Max Cap and Fanout Violations | 0, 12 | 0, 12 | same |
+| Max Slew Violations (max_ss, tt) | 247, 8 | 103, 0 | -58 % (significant), tt clean again |
+| DRC, LVS, Antenna Errors | 0, 0, 0 | 0, 0, 0 | same | 
+| Total Power (Internal and Switching) | 1.103 mW (0.788, 0.315) | 1.101 mW (0.787, 0.314) | same |
+| Routed Wirelength | 50608 um | 50155 um | -1 % |
+| met5 used | no | no | same |
+| Clocks Per Sample | 8N + 1 = 65 | 8N + 1 = 65 | same |
+
+- The results are quite significant. With a stricter margin, we fixed the slew violations on the typical corner as well as reducing the slow corner violations by -58%. 
+- Worst slew is now 1.04 ns which is even better than Exp 19 of 1.12 ns. This is due to fewer and smaller repair buffers needed. 
+- Other metrics stayed roughly the same and the fanout violations remain to be from the clock tree leaf so can be disregarded. 
+
+- Final design is out Exp 22. Clean, does not use met5 and has the least slew violations. 
 
 ## Notes
 - The entries in this logbook are grouped by architecture and the run number of taps used in logical order as a bottom up approach was used 

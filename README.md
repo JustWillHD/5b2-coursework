@@ -11,6 +11,7 @@ This repo contains the full design for a programmable FIR filter that fits and a
 | `src` | RTL (`project.v` top level, `fir_core.v` filter core with ARCH 0-3) and `config.json` |
 | `info.yaml` | Tiny Tapeous project file |
 | `Experiment 1-22 folders` | Results (metrics) for the runs for various architectures and optimisations |
+| `FIR Architecture.pdf` | Explanations of the 4 different types of architectures used |
 
 To run the testbench:
 Run in `test/`: 

@@ -3,7 +3,7 @@ project:
   title:        "Programmable FIR Filter (bit-serial)"     
   author:       "WILL"     
   discord:      ""     
-  description:  "signed N-tap programmable FIR Filter with loadable coefficients. time-multiplexed serial MAC"      
+  description:  "signed 8-tap programmable FIR Filter with loadable coefficients - 4 Architectures"      
   language:     "Verilog" 
   clock_hz:     50000000      
 

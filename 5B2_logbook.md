@@ -8,7 +8,7 @@
 - Setup slack is taken at the slow corner (max_ss), hold slack at the fast corner (min_ff).
 - config.json: Vulkos default settings, except the ones changed from Exp 18 on (one per experiment, given in each entry).
 - Power is the tool's estimate with its default switching activity, so it is only for comparing runs.
-- GitHub will be used for version control.
+- GitHub will be used for version control. **GitHub: https://github.com/JustWillHD/5b2-coursework** 
 
 ## Overview
 
@@ -33,7 +33,7 @@
 | 18 | Exp 17 + post-global-routing repair (config) | 89.1 % | +5.63 / +0.11 ns | 0 / 0 | cap fixed, slew 484 -> 391, setup +1.28 ns |
 | 19 | Exp 18 + post-routing slew margin 40 % (config) | 87.8 % | +5.66 / +0.12 ns | 0 / 0 | slew 391 -> 221 (tt clean), -206 um^2. |
 | 20 | Exp 19 + post-placement slew margin 40 % (config) | 88.6 % | +5.66 / +0.11 ns | 0 / 0 | slew 221 -> 192 but worst slew and area worse, reverted |
-| 21 | Exp 19 + routing limited to met4 (config) | 88.3 % | +5.69 / +0.12 ns | 0 / 0 | no met5; tt slew 0 -> 8 (one net) |
+| 21 | Exp 19 + routing limited to met4 (config) | 88.3 % | +5.69 / +0.12 ns | 0 / 0 | no met5 |
 | 22 | Exp 21 + post-routing slew margin 50 % (config) | 88.0 % | +5.63 / +0.11 ns | 0 / 0 | tt clean, ss slew 247 -> 103. **FINAL DESIGN** |
 | 23 | ARCH 3, N = 10 (confirm tap limit) | n/a | n/a | n/a | failed (job ca9f43fc); no results kept |
 
@@ -57,7 +57,7 @@
 | Max Cap and Fanout Violations | 0, 0 |
 | Max Slew Violations (max_ss, tt) | 33, 0 |
 | DRC, LVS, Antenna Errors | 0, 0, 0 |
-| Total Power (Internal and Switching) | 0 mW |
+| Total Power (Internal and Switching) | 0 mW (no report) | 
 | Routed Wirelength | 6582 um |
 | Clocks Per Sample | 1 |
 
@@ -84,13 +84,13 @@ Utilisation at 23.8% means that most of the tile is empty. At the slow corner, t
 - Then I deliberately broke a copy of the `fir_core.v` and tested the testbench.
 
 Bug : MSB Partial Product added instead of subtracted 
-- Result showed FAIL, 78/133
+- Result showed FAIL, 78 of 133 checks failed
 
 Bug : Rounding removed
-- Result showed FAIL, 24/133
+- Result showed FAIL, 24 of 133 checks failed
 
 Bug : Saturation removed 
-- Result showed 40/133 when only the +127 clamp is removed. When both clamps are removed, results showed 70/133
+- Result showed 40 of 133 checks failed when only the +127 clamp is removed. When both clamps are removed, results showed 70 of 133 checks failed.
 
 All 78 errors comes from the impulses and random tests. 
 
@@ -423,7 +423,7 @@ In Exp 17 the GAIN synchroniser made placement spread out, so wires got about 19
 - Setup time increased by +1.28 ns and slew violations decreased but still quite high at 391.
 - From the run.log file, I found that the slow nets are the reset and ring-enable fanout trees. These were built from the weak buffers, (`buf_1`, `clkdlybuf4s25_1`).
 - The 13 violations for fanout are all due to clock-tree leaf buffers so these can be disregarded. 
-- For the next run, use a margin that covers ss: 0.75 / 1.59 = 0.47 ns, i.e. ~40 %.
+- For the next run, the repair needs to be much stricter at ss: 0.75 / 1.59 ≈ 0.47, so the slew needs to fall by about 53 %. 40 % post-routing slew margin tried first.
 
 By being stricter at the corner, the repair tool can hopefully apply more vigorous constraints to reduce the violations. 
 
@@ -447,7 +447,7 @@ By being stricter at the corner, the repair tool can hopefully apply more vigoro
 | Clocks Per Sample | 8N + 1 = 65 | 8N + 1 = 65 | same |
 
 - The results are significant in reducing our slew violations, dropping by 43 % and the typical corner is clean. Area also went down and these were due to the repair swapping the slow `clkdlybuf4s25_1` fanout buffers (68 -> 16) for smaller `buf_1` / `buf_2`.
-- The remaining 221 slew violations are found to be only at ss (around 22 nets). The worst is at 1.12 ns compared to the 1.5 ns threshold the cells are characterised to.  This is acceptable.
+- The remaining 221 slew violations are found to be only at ss (around 22 nets). The worst is at 1.12 ns compared to the 1.5 ns threshold the cells are characterised to. This is acceptable as even though its over the flow's limit of 0.75 ns, it is under the 1.5 ns the cells are characterised to.
 - For the next design, try the same 40% margin but applied on the repair after placement too.
 
 ## Experiment 20: 40% Post placement slew margin: job cfd05f89 - REVERTED
